@@ -1,0 +1,5 @@
+# Copy to local.properties (git-ignored) and fill in your own values.
+sdk.dir=/path/to/Android/sdk
+# Optional: only needed if you do not use the default_web_client_id from
+# google-services.json for Google Sign-In.
+GOOGLE_WEB_CLIENT_ID=
