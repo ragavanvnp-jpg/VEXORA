@@ -1,0 +1,98 @@
+rules_version = '2';
+
+// VEXORA multi-tenant security rules.
+// A user can only touch data under tenants/{tenantId} when a membership
+// document tenants/{tenantId}/users/{uid} exists and is active.
+// Roles: OWNER_ADMIN > ADMIN > MANAGER > STAFF > VIEWER.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function membership(tenantId) {
+      return get(/databases/$(database)/documents/tenants/$(tenantId)/users/$(request.auth.uid)).data;
+    }
+
+    function isMember(tenantId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/tenants/$(tenantId)/users/$(request.auth.uid))
+        && membership(tenantId).active == true;
+    }
+
+    function role(tenantId) {
+      return membership(tenantId).role;
+    }
+
+    function isOwner(tenantId) {
+      return isMember(tenantId) && role(tenantId) == 'OWNER_ADMIN';
+    }
+
+    function isAdmin(tenantId) {
+      return isMember(tenantId) && role(tenantId) in ['OWNER_ADMIN', 'ADMIN'];
+    }
+
+    function canWriteBusiness(tenantId) {
+      return isMember(tenantId)
+        && role(tenantId) in ['OWNER_ADMIN', 'ADMIN', 'MANAGER', 'STAFF'];
+    }
+
+    // User pointer document: users/{uid} -> { tenantId, role, ... }
+    // A user reads/writes only their own pointer. Company registration
+    // creates it in the same batch as the tenant + membership documents.
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.tenantId is string;
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.tenantId == resource.data.tenantId
+        && request.resource.data.role == resource.data.role;
+      allow delete: if false;
+    }
+
+    match /tenants/{tenantId} {
+      // Create: the creator must be the owner named in the document.
+      allow create: if signedIn()
+        && request.resource.data.id == tenantId
+        && request.resource.data.ownerUid == request.auth.uid;
+      allow read: if isMember(tenantId);
+      allow update: if isAdmin(tenantId)
+        && request.resource.data.ownerUid == resource.data.ownerUid;
+      allow delete: if isOwner(tenantId);
+
+      // Membership + roles inside the tenant.
+      match /users/{uid} {
+        // First membership (company registration): user creates their own
+        // OWNER_ADMIN membership for a tenant they own.
+        allow create: if signedIn() && (
+          (request.auth.uid == uid
+            && request.resource.data.role == 'OWNER_ADMIN'
+            && request.resource.data.tenantId == tenantId)
+          || isAdmin(tenantId)
+        );
+        allow read: if isMember(tenantId);
+        allow update: if isAdmin(tenantId)
+          && request.resource.data.tenantId == tenantId;
+        allow delete: if isOwner(tenantId) && uid != request.auth.uid;
+      }
+
+      // All future business modules live under the tenant:
+      // tenants/{tenantId}/inventory/..., sales/..., customers/...
+      // Members read; STAFF and above write; VIEWER is read-only.
+      // Every document must carry the matching tenantId.
+      match /{module}/{document=**} {
+        allow read: if isMember(tenantId);
+        allow create, update: if canWriteBusiness(tenantId)
+          && request.resource.data.tenantId == tenantId;
+        allow delete: if isAdmin(tenantId);
+      }
+    }
+
+    // Deny everything else.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
