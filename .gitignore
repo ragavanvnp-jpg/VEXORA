@@ -1,0 +1,28 @@
+# Gradle / Android
+.gradle/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Local machine + secrets - never commit
+local.properties
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.*
+
+# Firebase config is downloaded per-developer from the Firebase console.
+# It contains project identifiers; keep the real file out of git and
+# provide it in CI through the GOOGLE_SERVICES_JSON_BASE64 secret.
+app/google-services.json
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+*.hprof
+.kotlin/
