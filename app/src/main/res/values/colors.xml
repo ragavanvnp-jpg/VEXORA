@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="vexora_navy">#04142E</color>
+    <color name="vexora_electric_blue">#0066FF</color>
+    <color name="vexora_sky_blue">#00A3FF</color>
+    <color name="vexora_silver">#C7D2E0</color>
+    <color name="vexora_chrome">#E8EEF6</color>
+    <color name="vexora_orange">#FF7A00</color>
+    <color name="vexora_gold">#D4AF37</color>
+    <color name="ic_launcher_background">#04142E</color>
+</resources>
