@@ -1,5 +1,7 @@
 package com.vexora.app.ui.screens
 
+import com.vexora.app.R
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -35,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -142,7 +145,7 @@ fun SplashScreen(hasSession: Boolean, sessionChecked: Boolean, onFinished: (Bool
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                "Loading your workspace…",
+                stringResource(R.string.common_loading_workspace),
                 color = VexoraColors.Silver, fontSize = 13.sp
             )
         }
@@ -171,41 +174,40 @@ fun WelcomeScreen(
 
         Column(Modifier.padding(horizontal = 24.dp, vertical = 26.dp)) {
             Text(
-                "Run your whole business from one smart platform.",
+                stringResource(R.string.auth_run_business),
                 style = MaterialTheme.typography.headlineMedium,
                 color = VexoraColors.Navy
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                "Inventory, sales, customers and staff — with secure company-wise " +
-                    "data isolation and role-based access for your whole team.",
+                stringResource(R.string.auth_modules_line),
                 style = MaterialTheme.typography.bodyLarge,
                 color = VexoraColors.Muted
             )
             Spacer(Modifier.height(22.dp))
 
             FeatureRow(
-                Icons.Filled.Shield, "Secure multi-tenant data",
-                "Every company gets its own isolated workspace (Tenant ID)."
+                Icons.Filled.Shield, stringResource(R.string.auth_secure_data),
+                stringResource(R.string.auth_isolated_workspace)
             )
             FeatureRow(
-                Icons.Filled.Groups, "Role-based access",
-                "Owner, Admin, Manager, Staff and Viewer permissions."
+                Icons.Filled.Groups, stringResource(R.string.auth_role_access),
+                stringResource(R.string.auth_roles_line)
             )
             FeatureRow(
-                Icons.Filled.CloudDone, "Cloud sync + offline cache",
-                "Firebase cloud with a fast Room database on the device."
+                Icons.Filled.CloudDone, stringResource(R.string.auth_cloud_sync),
+                stringResource(R.string.auth_cloud_line)
             )
 
             Spacer(Modifier.height(26.dp))
             GradientButton(
-                text = "Create Your Company",
+                text = stringResource(R.string.auth_create_company_title),
                 onClick = onCreateCompany,
                 icon = Icons.AutoMirrored.Filled.ArrowForward
             )
             Spacer(Modifier.height(12.dp))
             GradientButton(
-                text = "Login to VEXORA",
+                text = stringResource(R.string.auth_login_title),
                 onClick = onLogin,
                 brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
                     listOf(VexoraColors.Navy, Color(0xFF0A2E63))
@@ -219,9 +221,7 @@ fun WelcomeScreen(
                         .background(Color(0xFFFFF3E0)).padding(14.dp)
                 ) {
                     Text(
-                        "Preview mode: Firebase is not connected yet, so company " +
-                            "creation works locally on this device. Add " +
-                            "google-services.json to enable cloud login and sync.",
+                        stringResource(R.string.auth_preview_note2),
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color(0xFF7A4A00), textAlign = TextAlign.Start
                     )
@@ -229,7 +229,7 @@ fun WelcomeScreen(
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                "VEXORA  •  SMART BUSINESS MANAGEMENT",
+                stringResource(R.string.misc_brand_line),
                 fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
                 color = VexoraColors.Muted, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
@@ -272,11 +272,11 @@ fun AuthTopBar(title: String, subtitle: String, onBack: () -> Unit) {
                 Spacer(Modifier.size(14.dp))
                 Column {
                     Text(
-                        "VEXORA", color = Color.White, fontSize = 22.sp,
+                        stringResource(R.string.app_name), color = Color.White, fontSize = 22.sp,
                         fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp
                     )
                     Text(
-                        "SMART BUSINESS MANAGEMENT", color = VexoraColors.SkyBlue,
+                        stringResource(R.string.tagline), color = VexoraColors.SkyBlue,
                         fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp
                     )
                 }
@@ -286,7 +286,7 @@ fun AuthTopBar(title: String, subtitle: String, onBack: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = VexoraColors.Silver)
             TextButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
-                Text("‹  Back", color = VexoraColors.SkyBlue, fontWeight = FontWeight.Bold)
+                Text("‹  " + stringResource(R.string.common_back), color = VexoraColors.SkyBlue, fontWeight = FontWeight.Bold)
             }
         }
     }

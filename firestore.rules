@@ -38,18 +38,60 @@ service cloud.firestore {
         && role(tenantId) in ['OWNER_ADMIN', 'ADMIN', 'MANAGER', 'STAFF'];
     }
 
+    // Pending invite for the signed-in user's own email, if any.
+    function myInvite() {
+      return get(/databases/$(database)/documents/inviteLookup/$(request.auth.token.email)).data;
+    }
+
+    function hasPendingInviteFor(tenantId) {
+      return signedIn()
+        && request.auth.token.email != null
+        && exists(/databases/$(database)/documents/inviteLookup/$(request.auth.token.email))
+        && myInvite().status == 'PENDING'
+        && myInvite().tenantId == tenantId;
+    }
+
+    // Invite lookup: inviteLookup/{email}. Only that email can read it;
+    // tenant admins create/cancel it; the invitee marks it CLAIMED.
+    match /inviteLookup/{email} {
+      allow read: if signedIn() && request.auth.token.email == email;
+      allow create: if signedIn()
+        && isAdmin(request.resource.data.tenantId)
+        && request.resource.data.email == email
+        && request.resource.data.status == 'PENDING';
+      allow update: if (signedIn() && request.auth.token.email == email
+          && resource.data.status == 'PENDING'
+          && request.resource.data.status == 'CLAIMED'
+          && request.resource.data.tenantId == resource.data.tenantId
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.email == resource.data.email)
+        || isAdmin(resource.data.tenantId);
+      allow delete: if isAdmin(resource.data.tenantId);
+    }
+
     // User pointer document: users/{uid} -> { tenantId, role, ... }
-    // A user reads/writes only their own pointer. Company registration
-    // creates it in the same batch as the tenant + membership documents.
     match /users/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
-      allow create: if signedIn() && request.auth.uid == uid
-        && request.resource.data.uid == uid
-        && request.resource.data.tenantId is string;
-      allow update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.tenantId == resource.data.tenantId
-        && request.resource.data.role == resource.data.role;
-      allow delete: if false;
+      allow create: if signedIn() && (
+        (request.auth.uid == uid
+          && request.resource.data.uid == uid
+          && request.resource.data.tenantId is string
+          && (request.resource.data.role == 'OWNER_ADMIN'
+            || (hasPendingInviteFor(request.resource.data.tenantId)
+              && myInvite().role == request.resource.data.role)))
+        || isAdmin(request.resource.data.tenantId)
+      );
+      // Self update cannot change tenant/role; tenant admin may sync
+      // role/active changes for members of their tenant.
+      allow update: if signedIn() && (
+        (request.auth.uid == uid
+          && request.resource.data.tenantId == resource.data.tenantId
+          && request.resource.data.role == resource.data.role)
+        || isAdmin(resource.data.tenantId)
+      );
+      // Owner removing a member, or self-deletion (account delete flow).
+      allow delete: if signedIn() && (request.auth.uid == uid
+        || (isOwner(resource.data.tenantId) && request.auth.uid != uid));
     }
 
     match /tenants/{tenantId} {
@@ -57,36 +99,58 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.id == tenantId
         && request.resource.data.ownerUid == request.auth.uid;
-      allow read: if isMember(tenantId);
+      // Members read; a pending invitee may read the company they join.
+      allow read: if isMember(tenantId) || hasPendingInviteFor(tenantId);
       allow update: if isAdmin(tenantId)
         && request.resource.data.ownerUid == resource.data.ownerUid;
       allow delete: if isOwner(tenantId);
 
       // Membership + roles inside the tenant.
       match /users/{uid} {
-        // First membership (company registration): user creates their own
-        // OWNER_ADMIN membership for a tenant they own.
         allow create: if signedIn() && (
           (request.auth.uid == uid
             && request.resource.data.role == 'OWNER_ADMIN'
+            && request.resource.data.tenantId == tenantId)
+          || (request.auth.uid == uid
+            && hasPendingInviteFor(tenantId)
+            && myInvite().role == request.resource.data.role
             && request.resource.data.tenantId == tenantId)
           || isAdmin(tenantId)
         );
         allow read: if isMember(tenantId);
         allow update: if isAdmin(tenantId)
           && request.resource.data.tenantId == tenantId;
-        allow delete: if isOwner(tenantId) && uid != request.auth.uid;
+        // Owner removing a member; self-delete for account deletion.
+        allow delete: if signedIn() && (uid == request.auth.uid
+          || (isOwner(tenantId) && uid != request.auth.uid));
       }
 
-      // All future business modules live under the tenant:
-      // tenants/{tenantId}/inventory/..., sales/..., customers/...
-      // Members read; STAFF and above write; VIEWER is read-only.
-      // Every document must carry the matching tenantId.
+      // Invites: admins manage; the invitee may mark their invite CLAIMED.
+      match /invites/{inviteId} {
+        allow read: if isMember(tenantId)
+          || (signedIn() && resource.data.email == request.auth.token.email);
+        allow create: if isAdmin(tenantId)
+          && request.resource.data.tenantId == tenantId;
+        allow update: if (isAdmin(tenantId)
+            && request.resource.data.tenantId == tenantId)
+          || (signedIn()
+            && resource.data.email == request.auth.token.email
+            && resource.data.status == 'PENDING'
+            && request.resource.data.status == 'CLAIMED'
+            && request.resource.data.tenantId == tenantId);
+        allow delete: if isAdmin(tenantId);
+      }
+
+      // Business modules: tenants/{tenantId}/inventory|customers|sales|
+      // payments|suppliers|supplierPayments|purchases|returns|expenses|meta/...
+      // (generic {module} match - new modules need no rules change).
+      // Members read; STAFF and above write; VIEWER is
+      // read-only. Every document must carry the matching tenantId.
       match /{module}/{document=**} {
         allow read: if isMember(tenantId);
         allow create, update: if canWriteBusiness(tenantId)
           && request.resource.data.tenantId == tenantId;
-        allow delete: if isAdmin(tenantId);
+        allow delete: if canWriteBusiness(tenantId);
       }
     }
 

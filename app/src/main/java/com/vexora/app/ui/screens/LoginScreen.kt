@@ -1,5 +1,7 @@
 package com.vexora.app.ui.screens
 
+import com.vexora.app.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -23,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,12 +76,15 @@ fun LoginScreen(
     val scope = rememberCoroutineScope()
 
     Column(
+        // imePadding: targetSdk 36 edge-to-edge means the keyboard would
+        // otherwise cover the focused field (e.g. password on step 3).
         Modifier.fillMaxSize().background(VexoraColors.Background)
+            .imePadding()
             .verticalScroll(rememberScrollState())
     ) {
         AuthTopBar(
-            title = "Welcome back",
-            subtitle = "Login to your VEXORA workspace. Your Business. One Smart Platform.",
+            title = stringResource(R.string.auth_welcome_back),
+            subtitle = stringResource(R.string.auth_login_subtitle),
             onBack = onBack
         )
 
@@ -89,26 +96,26 @@ fun LoginScreen(
 
             VexoraTextField(
                 value = email, onValueChange = { email = it; emailError = null },
-                label = "Email address", icon = Icons.Filled.Email,
+                label = stringResource(R.string.common_email_address), icon = Icons.Filled.Email,
                 keyboardType = KeyboardType.Email, error = emailError,
-                placeholder = "you@company.com"
+                placeholder = stringResource(R.string.auth_email_hint)
             )
             Spacer(Modifier.height(16.dp))
             VexoraTextField(
                 value = password, onValueChange = { password = it; passwordError = null },
-                label = "Password", icon = Icons.Filled.Lock,
+                label = stringResource(R.string.common_password), icon = Icons.Filled.Lock,
                 keyboardType = KeyboardType.Password, isPassword = true,
                 error = passwordError
             )
             Row(Modifier.fillMaxWidth()) {
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = { onForgotPassword(email.trim()) }) {
-                    Text("Forgot password?", color = VexoraColors.ElectricBlue, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.auth_forgot_password), color = VexoraColors.ElectricBlue, fontWeight = FontWeight.Bold)
                 }
             }
             Spacer(Modifier.height(8.dp))
             GradientButton(
-                text = "Login",
+                text = stringResource(R.string.auth_login),
                 loading = state.loading,
                 onClick = {
                     emailError = if (Validators.isValidEmail(email)) null else "Enter a valid email address."
@@ -130,11 +137,7 @@ fun LoginScreen(
                     .border(1.dp, VexoraColors.Silver, RoundedCornerShape(16.dp))
                     .clickable(enabled = !state.loading) {
                         if (!state.firebaseConfigured || googleWebClientId.isBlank()) {
-                            onError(
-                                "Google Sign-In needs Firebase setup first: add " +
-                                    "app/google-services.json with Google sign-in enabled " +
-                                    "in the Firebase console, then rebuild (see README)."
-                            )
+                            onError(context.getString(R.string.auth_google_setup_note))
                         } else {
                             scope.launch {
                                 try {
@@ -172,7 +175,7 @@ fun LoginScreen(
                     }
                     Spacer(Modifier.size(12.dp))
                     Text(
-                        "Continue with Google",
+                        stringResource(R.string.auth_continue_google),
                         style = MaterialTheme.typography.labelLarge, color = VexoraColors.Ink
                     )
                 }
@@ -181,9 +184,9 @@ fun LoginScreen(
             Spacer(Modifier.height(26.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
-                Text("New to VEXORA?  ", color = VexoraColors.Muted)
+                Text(stringResource(R.string.auth_new_to_vexora) + "  ", color = VexoraColors.Muted)
                 Text(
-                    "Create your company", color = VexoraColors.ElectricBlue,
+                    stringResource(R.string.auth_create_company), color = VexoraColors.ElectricBlue,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable { onCreateCompany() }
                 )

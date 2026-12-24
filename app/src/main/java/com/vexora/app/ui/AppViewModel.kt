@@ -74,6 +74,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateSessionTenant(tenant: com.vexora.app.core.model.Tenant) {
+        _state.update { state ->
+            state.copy(session = state.session?.copy(tenant = tenant))
+        }
+    }
+
     fun setError(message: String?) = _state.update { it.copy(error = message) }
     fun clearMessages() = _state.update { it.copy(error = null, info = null) }
 

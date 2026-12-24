@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
@@ -25,9 +27,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -51,7 +56,7 @@ import com.vexora.app.ui.theme.VexoraColors
 fun VexoraLogo(size: Int = 96, modifier: Modifier = Modifier) {
     Image(
         painter = painterResource(R.drawable.vexora_logo),
-        contentDescription = "VEXORA logo",
+        contentDescription = stringResource(R.string.cd_vexora_logo),
         modifier = modifier.size(size.dp)
     )
 }
@@ -61,7 +66,7 @@ fun VexoraLogo(size: Int = 96, modifier: Modifier = Modifier) {
 fun VexoraMark(width: Int = 72, modifier: Modifier = Modifier) {
     Image(
         painter = painterResource(R.drawable.vexora_mark),
-        contentDescription = "VEXORA emblem",
+        contentDescription = stringResource(R.string.cd_vexora_emblem),
         modifier = modifier.width(width.dp)
     )
 }
@@ -72,14 +77,14 @@ fun BrandWordmark(dark: Boolean = true, center: Boolean = true) {
     val textAlign = if (center) TextAlign.Center else TextAlign.Start
     Column(horizontalAlignment = align) {
         Text(
-            "VEXORA",
+            stringResource(R.string.app_name),
             style = MaterialTheme.typography.displaySmall,
             color = if (dark) Color.White else VexoraColors.Navy,
             textAlign = textAlign
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            "SMART BUSINESS MANAGEMENT",
+            stringResource(R.string.tagline),
             fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp,
             color = VexoraColors.SkyBlue, textAlign = textAlign
         )
@@ -91,7 +96,7 @@ fun BrandWordmark(dark: Boolean = true, center: Boolean = true) {
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "Your Business. One Smart Platform.",
+            stringResource(R.string.slogan),
             style = MaterialTheme.typography.bodyMedium,
             color = if (dark) VexoraColors.Silver else VexoraColors.Muted,
             textAlign = textAlign
@@ -146,13 +151,17 @@ fun VexoraTextField(
     error: String? = null,
     placeholder: String = ""
 ) {
-    var passwordVisible by remember { mutableStateOf(false) }
+    // Saveable so the show/hide choice survives recomposition and step changes.
+    var passwordVisible by rememberSaveable { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()) {
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
             label = { Text(label) },
-            placeholder = { if (placeholder.isNotEmpty()) Text(placeholder) },
+            placeholder = {
+                if (placeholder.isNotEmpty()) Text(placeholder, color = VexoraColors.Muted)
+            },
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = VexoraColors.Ink),
             singleLine = true,
             isError = error != null,
             leadingIcon = icon?.let {
@@ -163,18 +172,30 @@ fun VexoraTextField(
                     IconButton(onClick = { passwordVisible = !passwordVisible }) {
                         Icon(
                             if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                            contentDescription = if (passwordVisible) "Hide password" else "Show password"
+                            contentDescription = if (passwordVisible) stringResource(R.string.common_hide_password) else stringResource(R.string.common_show_password),
+                            tint = VexoraColors.ElectricBlue,
+                            modifier = Modifier.size(26.dp)
                         )
                     }
                 }
             } else null,
             visualTransformation = if (isPassword && !passwordVisible)
                 PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = keyboardType,
+                capitalization = if (isPassword) KeyboardCapitalization.None
+                    else KeyboardCapitalization.Unspecified,
+                autoCorrectEnabled = !isPassword
+            ),
             shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = VexoraColors.Ink,
+                unfocusedTextColor = VexoraColors.Ink,
+                cursorColor = VexoraColors.ElectricBlue,
                 focusedBorderColor = VexoraColors.ElectricBlue,
+                unfocusedBorderColor = VexoraColors.Muted,
                 focusedLabelColor = VexoraColors.ElectricBlue,
+                unfocusedLabelColor = VexoraColors.Muted,
                 unfocusedContainerColor = Color.White,
                 focusedContainerColor = Color.White
             ),
@@ -182,7 +203,7 @@ fun VexoraTextField(
         )
         if (error != null) {
             Text(
-                error, color = MaterialTheme.colorScheme.error,
+                localizedMessage(error) ?: error, color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(start = 6.dp, top = 4.dp)
             )
@@ -193,6 +214,7 @@ fun VexoraTextField(
 @Composable
 fun MessageBanner(message: String?, isError: Boolean = true) {
     if (message.isNullOrBlank()) return
+    val displayMessage = localizedMessage(message) ?: message
     Box(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
@@ -200,7 +222,7 @@ fun MessageBanner(message: String?, isError: Boolean = true) {
             .padding(14.dp)
     ) {
         Text(
-            message,
+            displayMessage,
             color = if (isError) Color(0xFF9B1C1C) else Color(0xFF14632F),
             style = MaterialTheme.typography.bodyMedium
         )
@@ -215,3 +237,90 @@ fun OrDivider() {
         Box(Modifier.weight(1f).height(1.dp).background(VexoraColors.Silver))
     }
 }
+
+// ---------- Shared module UI (v1.2.0) ----------
+
+@Composable
+fun ModuleTopBar(title: String, subtitle: String, onBack: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().background(VexoraColors.HeroGradient)
+            .padding(horizontal = 12.dp, vertical = 18.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.common_back), tint = Color.White
+                )
+            }
+            Column {
+                Text(title, color = Color.White, style = MaterialTheme.typography.titleLarge)
+                Text(subtitle, color = VexoraColors.Silver,
+                    style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+@Composable
+fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: String) {
+    OutlinedTextField(
+        value = value, onValueChange = onValueChange,
+        placeholder = { Text(placeholder, color = VexoraColors.Muted) },
+        leadingIcon = {
+            Icon(androidx.compose.material.icons.Icons.Filled.Search,
+                contentDescription = null, tint = VexoraColors.ElectricBlue)
+        },
+        singleLine = true, shape = RoundedCornerShape(14.dp),
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = VexoraColors.Ink),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = VexoraColors.Ink, unfocusedTextColor = VexoraColors.Ink,
+            cursorColor = VexoraColors.ElectricBlue,
+            focusedBorderColor = VexoraColors.ElectricBlue,
+            unfocusedBorderColor = VexoraColors.Muted,
+            unfocusedContainerColor = Color.White, focusedContainerColor = Color.White
+        ),
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+fun EmptyBox(message: String) {
+    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+        Text(message, style = MaterialTheme.typography.bodyLarge, color = VexoraColors.Muted,
+            textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier.clip(RoundedCornerShape(16.dp)).background(Color.White).padding(14.dp)
+    ) {
+        Column {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = VexoraColors.Muted)
+            Spacer(Modifier.height(4.dp))
+            Text(value, style = MaterialTheme.typography.titleMedium, color = VexoraColors.Navy,
+                fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+fun shareText(context: android.content.Context, subject: String, text: String) {
+    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_SUBJECT, subject)
+        putExtra(android.content.Intent.EXTRA_TEXT, text)
+    }
+    context.startActivity(android.content.Intent.createChooser(intent, subject))
+}
+
+fun formatDateTime(millis: Long): String =
+    if (millis <= 0) "—" else java.text.SimpleDateFormat(
+        "dd MMM yyyy, hh:mm a", java.util.Locale.US
+    ).format(java.util.Date(millis))
+
+fun formatDate(millis: Long): String =
+    if (millis <= 0) "—" else java.text.SimpleDateFormat(
+        "dd MMM yyyy", java.util.Locale.US
+    ).format(java.util.Date(millis))

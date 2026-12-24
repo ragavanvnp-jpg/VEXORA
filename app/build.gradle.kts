@@ -33,22 +33,22 @@ android {
         applicationId = "com.vexora.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 9
+        versionName = "1.7.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resValue("string", "vexora_google_web_client_id", googleWebClientId)
     }
 
     // Release signing is supplied by the owner via environment / CI secrets.
     // No keystore or password is ever committed to the repository.
-    val releaseKeystore = System.getenv("KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+    val releaseKeystore = (System.getenv("KEYSTORE_PATH") ?: localProperties.getProperty("KEYSTORE_PATH"))?.takeIf { it.isNotBlank() }
     signingConfigs {
         if (releaseKeystore != null && file(releaseKeystore).exists()) {
             create("release") {
                 storeFile = file(releaseKeystore)
-                storePassword = System.getenv("STORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS") ?: "upload"
-                keyPassword = System.getenv("KEY_PASSWORD")
+                storePassword = System.getenv("STORE_PASSWORD") ?: localProperties.getProperty("STORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS") ?: localProperties.getProperty("KEY_ALIAS") ?: "upload"
+                keyPassword = System.getenv("KEY_PASSWORD") ?: localProperties.getProperty("KEY_PASSWORD")
             }
         }
     }

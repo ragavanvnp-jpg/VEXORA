@@ -1,8 +1,12 @@
 package com.vexora.app.ui.screens
 
+import com.vexora.app.R
+
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,19 +19,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Assessment
-import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Summarize
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,19 +45,39 @@ import androidx.compose.ui.unit.sp
 import com.vexora.app.core.model.Permission
 import com.vexora.app.core.model.RolePermissions
 import com.vexora.app.core.model.Session
+import com.vexora.app.ui.components.localizedLabel
+import com.vexora.app.ui.components.localizedPaymentMethod
 import com.vexora.app.ui.components.GradientButton
 import com.vexora.app.ui.components.VexoraMark
 import com.vexora.app.ui.theme.VexoraColors
 
-private data class Module(val icon: ImageVector, val title: String, val subtitle: String, val permission: Permission)
+enum class DashboardModule { INVENTORY, SALES, PURCHASES, CUSTOMERS, EXPENSES, DAY_CLOSING, STAFF, REPORTS, SETTINGS }
+
+private data class Module(
+    val key: DashboardModule,
+    val icon: ImageVector, val titleRes: Int, val subtitleRes: Int,
+    val permission: Permission, val managePermission: Permission
+)
 
 private val modules = listOf(
-    Module(Icons.Filled.Inventory2, "Inventory", "Stock, categories & transfers", Permission.MANAGE_INVENTORY),
-    Module(Icons.Filled.PointOfSale, "Sales / POS", "Billing, invoices & receipts", Permission.CREATE_SALES),
-    Module(Icons.Filled.People, "Customers", "Customer ledger & dues", Permission.VIEW_SALES),
-    Module(Icons.Filled.Groups, "Staff & Roles", "Invite users, set permissions", Permission.MANAGE_USERS),
-    Module(Icons.Filled.Assessment, "Reports", "Daily, monthly & profit reports", Permission.VIEW_REPORTS),
-    Module(Icons.Filled.Settings, "Settings", "Company profile & preferences", Permission.MANAGE_SETTINGS)
+    Module(DashboardModule.INVENTORY, Icons.Filled.Inventory2, R.string.module_inventory,
+        R.string.module_inventory_sub, Permission.VIEW_DASHBOARD, Permission.MANAGE_INVENTORY),
+    Module(DashboardModule.SALES, Icons.Filled.PointOfSale, R.string.module_sales,
+        R.string.module_sales_sub, Permission.VIEW_SALES, Permission.CREATE_SALES),
+    Module(DashboardModule.PURCHASES, Icons.Filled.LocalShipping, R.string.module_purchases,
+        R.string.module_purchases_sub, Permission.MANAGE_PURCHASES, Permission.MANAGE_PURCHASES),
+    Module(DashboardModule.CUSTOMERS, Icons.Filled.People, R.string.module_customers,
+        R.string.module_customers_sub, Permission.VIEW_SALES, Permission.CREATE_SALES),
+    Module(DashboardModule.EXPENSES, Icons.Filled.ReceiptLong, R.string.expenses,
+        R.string.expenses_subtitle, Permission.MANAGE_PURCHASES, Permission.MANAGE_PURCHASES),
+    Module(DashboardModule.DAY_CLOSING, Icons.Filled.Summarize, R.string.day_closing,
+        R.string.day_closing_subtitle, Permission.VIEW_REPORTS, Permission.VIEW_REPORTS),
+    Module(DashboardModule.STAFF, Icons.Filled.Groups, R.string.module_staff,
+        R.string.module_staff_sub, Permission.MANAGE_USERS, Permission.MANAGE_USERS),
+    Module(DashboardModule.REPORTS, Icons.Filled.Assessment, R.string.module_reports,
+        R.string.module_reports_sub, Permission.VIEW_REPORTS, Permission.VIEW_REPORTS),
+    Module(DashboardModule.SETTINGS, Icons.Filled.Settings, R.string.module_settings,
+        R.string.module_settings_sub, Permission.VIEW_DASHBOARD, Permission.MANAGE_SETTINGS)
 )
 
 /**
@@ -60,7 +86,11 @@ private val modules = listOf(
  * reading/writing under tenants/{tenantId}/...
  */
 @Composable
-fun DashboardScreen(session: Session, onSignOut: () -> Unit) {
+fun DashboardScreen(
+    session: Session, onOpenModule: (DashboardModule) -> Unit,
+    onSignOut: () -> Unit,
+    lowStockCount: Int = 0, expiringCount: Int = 0
+) {
     val tenant = session.tenant
     val profile = session.profile
 
@@ -82,7 +112,7 @@ fun DashboardScreen(session: Session, onSignOut: () -> Unit) {
                             style = MaterialTheme.typography.titleLarge
                         )
                         Text(
-                            "${tenant.businessType.label}  •  ${tenant.city.ifBlank { tenant.country }}",
+                            tenant.businessType.localizedLabel() + "  •  " + listOf(tenant.city, tenant.district, tenant.state, tenant.country).filter { it.isNotBlank() }.joinToString(", "),
                             color = VexoraColors.Silver,
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -90,69 +120,62 @@ fun DashboardScreen(session: Session, onSignOut: () -> Unit) {
                 }
                 Spacer(Modifier.height(20.dp))
                 Text(
-                    "Hello, ${profile.name.ifBlank { "Admin" }}",
+                    stringResource(R.string.auth_hello, profile.name.ifBlank { stringResource(R.string.dash_admin) }),
                     color = Color.White, style = MaterialTheme.typography.headlineMedium
                 )
                 Spacer(Modifier.height(8.dp))
                 Row {
-                    Badge(profile.role.label, VexoraColors.Gold, Color(0xFF3A2C00))
+                    Badge(profile.role.localizedLabel(), VexoraColors.Gold, Color(0xFF3A2C00))
                     Spacer(Modifier.size(8.dp))
                     if (session.isPreview) {
-                        Badge("PREVIEW MODE", VexoraColors.Orange, Color.White)
+                        Badge(stringResource(R.string.common_preview_mode_caps), VexoraColors.Orange, Color.White)
                     } else {
-                        Badge("CLOUD SYNCED", VexoraColors.SkyBlue, Color.White)
+                        Badge(stringResource(R.string.common_cloud_synced_caps), VexoraColors.SkyBlue, Color.White)
                     }
                 }
             }
         }
 
         Column(Modifier.padding(horizontal = 24.dp, vertical = 22.dp)) {
-            // Tenant isolation card
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                    .background(Color.White).padding(18.dp)
-            ) {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Shield, contentDescription = null,
-                            tint = VexoraColors.ElectricBlue)
-                        Spacer(Modifier.size(10.dp))
-                        Text("Your isolated workspace",
-                            style = MaterialTheme.typography.titleMedium, color = VexoraColors.Navy)
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    InfoLine("Tenant ID", tenant.id)
-                    InfoLine("Admin", "${profile.name}  (${profile.email})")
-                    InfoLine("Role", profile.role.label)
-                    InfoLine(
-                        "Data location",
-                        if (session.isPreview) "This device only (preview)"
-                        else "Firestore: tenants/${tenant.id}/…"
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            if (session.isPreview) Icons.Filled.Lock else Icons.Filled.CloudDone,
-                            contentDescription = null, tint = VexoraColors.Muted,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.size(8.dp))
-                        Text(
-                            if (session.isPreview)
-                                "Connect Firebase (google-services.json) to enable cloud login, Google Sign-In and multi-device sync."
-                            else
-                                "All business data is isolated under your Tenant ID and protected by Firestore security rules.",
-                            style = MaterialTheme.typography.bodyMedium, color = VexoraColors.Muted
-                        )
+            if (lowStockCount > 0 || expiringCount > 0) {
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                        .background(Color(0xFFFFF3E0)).padding(16.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Warning, contentDescription = null,
+                                tint = Color(0xFFC62828))
+                            Spacer(Modifier.size(8.dp))
+                            Text(stringResource(R.string.alerts),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = VexoraColors.Navy,
+                                fontWeight = FontWeight.Bold)
+                        }
+                        if (lowStockCount > 0) {
+                            Text(
+                                stringResource(R.string.low_stock_alerts) +
+                                    ": " + lowStockCount,
+                                color = Color(0xFFC62828),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        if (expiringCount > 0) {
+                            Text(
+                                stringResource(R.string.expiring_alerts) +
+                                    ": " + expiringCount,
+                                color = Color(0xFFC62828),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
+                Spacer(Modifier.height(16.dp))
             }
-
-            Spacer(Modifier.height(24.dp))
-            Text("Business modules", style = MaterialTheme.typography.titleLarge, color = VexoraColors.Navy)
+            Text(stringResource(R.string.dash_business_modules), style = MaterialTheme.typography.titleLarge, color = VexoraColors.Navy)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Foundation is ready. Modules appear based on your role permissions.",
+                stringResource(R.string.dash_all_modules_live),
                 style = MaterialTheme.typography.bodyMedium, color = VexoraColors.Muted
             )
             Spacer(Modifier.height(14.dp))
@@ -164,7 +187,11 @@ fun DashboardScreen(session: Session, onSignOut: () -> Unit) {
                         val allowed = RolePermissions.has(profile.role, module.permission)
                         Box(
                             Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
-                                .background(Color.White).padding(18.dp)
+                                .background(Color.White)
+                                .clickable(enabled = allowed) {
+                                    onOpenModule(module.key)
+                                }
+                                .padding(18.dp)
                         ) {
                             Column {
                                 Box(
@@ -184,13 +211,18 @@ fun DashboardScreen(session: Session, onSignOut: () -> Unit) {
                                     )
                                 }
                                 Spacer(Modifier.height(12.dp))
-                                Text(module.title, style = MaterialTheme.typography.titleMedium,
+                                Text(stringResource(module.titleRes), style = MaterialTheme.typography.titleMedium,
                                     color = VexoraColors.Navy)
-                                Text(module.subtitle, style = MaterialTheme.typography.bodyMedium,
+                                Text(stringResource(module.subtitleRes), style = MaterialTheme.typography.bodyMedium,
                                     color = VexoraColors.Muted)
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    if (allowed) "FOUNDATION READY" else "NO ACCESS FOR YOUR ROLE",
+                                    when {
+                                        !allowed -> stringResource(R.string.common_no_access_caps)
+                                        RolePermissions.has(profile.role, module.managePermission) ->
+                                            stringResource(R.string.common_open_module_caps)
+                                        else -> stringResource(R.string.common_view_only_caps)
+                                    },
                                     fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
                                     color = if (allowed) VexoraColors.ElectricBlue else VexoraColors.Muted
                                 )
@@ -205,7 +237,7 @@ fun DashboardScreen(session: Session, onSignOut: () -> Unit) {
 
             Spacer(Modifier.height(10.dp))
             GradientButton(
-                text = "Sign Out",
+                text = stringResource(R.string.settings_sign_out),
                 onClick = onSignOut,
                 icon = Icons.AutoMirrored.Filled.Logout,
                 brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
@@ -214,7 +246,7 @@ fun DashboardScreen(session: Session, onSignOut: () -> Unit) {
             )
             Spacer(Modifier.height(18.dp))
             Text(
-                "VEXORA  •  Your Business. One Smart Platform.",
+                stringResource(R.string.misc_brand_slogan_line),
                 fontSize = 12.sp, color = VexoraColors.Muted,
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             )
@@ -230,15 +262,5 @@ private fun Badge(text: String, background: Color, foreground: Color) {
     ) {
         Text(text, color = foreground, fontSize = 11.sp,
             fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-    }
-}
-
-@Composable
-private fun InfoLine(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = VexoraColors.Muted,
-            modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.bodyMedium, color = VexoraColors.Ink,
-            fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1.6f))
     }
 }
